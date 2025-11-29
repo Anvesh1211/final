@@ -1,0 +1,4 @@
+# Placeholder for ML model files
+# Run the training script to generate models:
+# cd model_training && python train_model.py --synthetic
+

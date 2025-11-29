@@ -1,0 +1,46 @@
+{
+  "comparison": [
+    {
+      "Model": "RandomForest",
+      "MAE": 1476.27,
+      "RMSE": 2170.28,
+      "R\u00b2": 0.9435,
+      "MAPE": 14.35
+    },
+    {
+      "Model": "GradientBoosting",
+      "MAE": 680.52,
+      "RMSE": 1053.68,
+      "R\u00b2": 0.9867,
+      "MAPE": 6.85
+    },
+    {
+      "Model": "AdaBoost",
+      "MAE": 4332.5,
+      "RMSE": 4879.63,
+      "R\u00b2": 0.7142,
+      "MAPE": 84.99
+    },
+    {
+      "Model": "Ridge",
+      "MAE": 2318.72,
+      "RMSE": 3260.51,
+      "R\u00b2": 0.8724,
+      "MAPE": 50.45
+    },
+    {
+      "Model": "Lasso",
+      "MAE": 2318.82,
+      "RMSE": 3260.4,
+      "R\u00b2": 0.8724,
+      "MAPE": 50.48
+    }
+  ],
+  "best_model": "GradientBoosting",
+  "test_mae": 680.5152529496979,
+  "training_date": "2025-11-29T21:55:16.198967",
+  "train_samples": 4000,
+  "test_samples": 1000,
+  "cv_mae": 664.97,
+  "cv_std": 39.93
+}

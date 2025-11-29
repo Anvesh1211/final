@@ -1,0 +1,18 @@
+{
+  "numeric": [
+    "Fan",
+    "Refrigerator",
+    "AirConditioner",
+    "Television",
+    "Monitor",
+    "MotorPump",
+    "MonthlyHours",
+    "TariffRate"
+  ],
+  "categorical": [
+    "Month",
+    "City",
+    "Company"
+  ],
+  "target": "ElectricityBill"
+}

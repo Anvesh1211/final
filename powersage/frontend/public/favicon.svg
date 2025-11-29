@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#22c55e;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#16a34a;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <circle cx="50" cy="50" r="45" fill="url(#grad)"/>
+  <g fill="white" transform="translate(20, 25)">
+    <!-- Sun rays -->
+    <path d="M30 0 L30 8 M30 52 L30 60 M0 30 L8 30 M52 30 L60 30" stroke="white" stroke-width="4" stroke-linecap="round"/>
+    <path d="M8.79 8.79 L14.45 14.45 M45.55 45.55 L51.21 51.21 M51.21 8.79 L45.55 14.45 M14.45 45.55 L8.79 51.21" stroke="white" stroke-width="4" stroke-linecap="round"/>
+    <!-- Sun center -->
+    <circle cx="30" cy="30" r="15" fill="white"/>
+  </g>
+</svg>
+
