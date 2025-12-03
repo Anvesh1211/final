@@ -1,2 +1,1 @@
-# Pydantic models for request/response schemas
-
+"""Models module"""

@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
-import { Sun, Menu, X } from 'lucide-react'
+import { Sun, Menu, X, LogOut } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 
-export default function Navbar() {
+export default function Navbar({ onLoginClick }) {
   const [isScrolled, setIsScrolled] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const { user, logout } = useAuth()
 
   useEffect(() => {
     const handleScroll = () => {
@@ -45,13 +47,29 @@ export default function Navbar() {
           </div>
 
           {/* CTA Button */}
-          <div className="hidden md:block">
-            <a
-              href="#estimate"
-              className="btn-primary text-sm"
-            >
-              Start Free Estimation
-            </a>
+          <div className="hidden md:flex items-center space-x-3">
+            {user ? (
+              <>
+                <div className="text-sm text-dark-300 text-right">
+                  <p className="text-white font-semibold">{user.name}</p>
+                  {user.usn && <p className="text-xs text-dark-400">USN: {user.usn}</p>}
+                </div>
+                <button
+                  onClick={logout}
+                  className="inline-flex items-center space-x-2 rounded-lg bg-dark-800 px-4 py-2 text-sm text-white hover:bg-dark-700 transition"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Sign out</span>
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={onLoginClick}
+                className="btn-primary text-sm"
+              >
+                Login / Sign up
+              </button>
+            )}
           </div>
 
           {/* Mobile Menu Button */}
@@ -76,13 +94,28 @@ export default function Navbar() {
               <MobileNavLink href="#how-it-works" onClick={() => setIsMobileMenuOpen(false)}>
                 How It Works
               </MobileNavLink>
-              <a
-                href="#estimate"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="btn-primary w-full text-center mt-4"
-              >
-                Start Free Estimation
-              </a>
+              {user ? (
+                <button
+                  onClick={() => {
+                    logout()
+                    setIsMobileMenuOpen(false)
+                  }}
+                  className="btn-primary w-full text-center mt-4 flex items-center justify-center space-x-2"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Sign out</span>
+                </button>
+              ) : (
+                <button
+                  onClick={() => {
+                    setIsMobileMenuOpen(false)
+                    onLoginClick?.()
+                  }}
+                  className="btn-primary w-full text-center mt-4"
+                >
+                  Login / Sign up
+                </button>
+              )}
             </div>
           </div>
         )}

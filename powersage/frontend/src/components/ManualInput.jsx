@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Calculator, Loader2, AlertCircle, Info } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { api } from '../services/api'
+import { useAuth } from '../context/AuthContext'
 
 const INDIAN_STATES = [
   'Andhra Pradesh', 'Delhi', 'Gujarat', 'Haryana', 'Karnataka',
@@ -24,10 +25,22 @@ export default function ManualInput({ onComplete, isLoading, setIsLoading }) {
     consumerType: 'commercial',
     contractDemand: '',
     roofArea: '',
-    customerName: ''
+    customerName: '',
+    customerEmail: ''
   })
   const [error, setError] = useState(null)
   const [inputMode, setInputMode] = useState('monthly') // 'monthly' or 'annual'
+  const { user } = useAuth()
+
+  useEffect(() => {
+    if (user) {
+      setFormData((prev) => ({
+        ...prev,
+        customerName: prev.customerName || user.name || '',
+        customerEmail: prev.customerEmail || user.email || '',
+      }))
+    }
+  }, [user])
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -79,6 +92,7 @@ export default function ManualInput({ onComplete, isLoading, setIsLoading }) {
           solar_offset_percentage: 0.8
         },
         customer_name: formData.customerName,
+        customer_email: formData.customerEmail || user?.email,
         include_assumptions: true,
         include_disclaimers: true
       })
@@ -292,7 +306,32 @@ export default function ManualInput({ onComplete, isLoading, setIsLoading }) {
               onChange={handleChange}
               placeholder="Enter name for the report"
               className="input-field"
+              disabled={!!user?.name}
             />
+            {user?.name && (
+              <p className="text-xs text-dark-500 mt-1">Using your account name</p>
+            )}
+          </div>
+
+          {/* Customer Email */}
+          <div>
+            <label className="block text-sm font-medium text-dark-300 mb-2">
+              Contact Email (Optional)
+            </label>
+            <input
+              type="email"
+              name="customerEmail"
+              value={formData.customerEmail}
+              onChange={handleChange}
+              placeholder="you@example.com"
+              className="input-field"
+              disabled={!!user?.email}
+            />
+            {user?.email ? (
+              <p className="text-xs text-dark-500 mt-1">Using your account email</p>
+            ) : (
+              <p className="text-xs text-dark-500 mt-1">Add an email to receive the report link</p>
+            )}
           </div>
 
           {/* Info Box */}

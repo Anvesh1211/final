@@ -1,2 +1,1 @@
-# ImReady Solar Estimation Tool - Backend
-
+"""PowerSage Backend"""

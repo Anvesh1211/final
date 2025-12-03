@@ -38,7 +38,7 @@
   ],
   "best_model": "GradientBoosting",
   "test_mae": 680.5152529496979,
-  "training_date": "2025-11-29T21:55:16.198967",
+  "training_date": "2025-12-03T13:38:42.865412",
   "train_samples": 4000,
   "test_samples": 1000,
   "cv_mae": 664.97,

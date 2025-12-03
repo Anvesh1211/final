@@ -6,9 +6,17 @@ const API_BASE_URL = '/api/v1'
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
-    'Accept': 'application/json',
+    Accept: 'application/json',
   },
 })
+
+export const setAuthToken = (token) => {
+  if (token) {
+    apiClient.defaults.headers.common.Authorization = `Bearer ${token}`
+  } else {
+    delete apiClient.defaults.headers.common.Authorization
+  }
+}
 
 // Response interceptor for error handling
 apiClient.interceptors.response.use(
@@ -144,6 +152,7 @@ export const api = {
     if (options.city) formData.append('city', options.city)
     formData.append('consumer_type', options.consumerType || 'commercial')
     if (options.customerName) formData.append('customer_name', options.customerName)
+    if (options.customerEmail) formData.append('customer_email', options.customerEmail)
     formData.append('generate_pdf', options.generatePdf !== false)
     
     const response = await apiClient.post('/complete-flow', formData, {
@@ -184,6 +193,30 @@ export const api = {
    */
   getReportDownloadUrl(filename) {
     return `${API_BASE_URL}/report/download/${filename}`
+  },
+
+  /**
+   * User registration
+   */
+  async register(data) {
+    const response = await apiClient.post('/auth/register', data)
+    return response.data
+  },
+
+  /**
+   * User login
+   */
+  async login(data) {
+    const response = await apiClient.post('/auth/login', data)
+    return response.data
+  },
+
+  /**
+   * Get current user profile
+   */
+  async getProfile() {
+    const response = await apiClient.get('/auth/me')
+    return response.data
   }
 }
 

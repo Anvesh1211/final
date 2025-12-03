@@ -1,14 +1,24 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { Upload, FileText, Image, AlertCircle, CheckCircle, Loader2, Info } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { api } from '../services/api'
+import { useAuth } from '../context/AuthContext'
 
 export default function UploadSection({ onComplete, isLoading, setIsLoading, onSwitchToManual }) {
   const [uploadedFile, setUploadedFile] = useState(null)
   const [error, setError] = useState(null)
   const [processingStep, setProcessingStep] = useState('')
   const [customerName, setCustomerName] = useState('')
+  const [customerEmail, setCustomerEmail] = useState('')
+  const { user } = useAuth()
+
+  useEffect(() => {
+    if (user) {
+      setCustomerName(user.name || '')
+      setCustomerEmail(user.email || '')
+    }
+  }, [user])
 
   const onDrop = useCallback((acceptedFiles, rejectedFiles) => {
     setError(null)
@@ -52,7 +62,8 @@ export default function UploadSection({ onComplete, isLoading, setIsLoading, onS
       setProcessingStep('Uploading bill...')
       
       const result = await api.completeFlow(uploadedFile, {
-        customerName,
+        customerName: customerName || user?.name,
+        customerEmail: customerEmail || user?.email,
         generatePdf: true
       })
 
@@ -203,7 +214,36 @@ export default function UploadSection({ onComplete, isLoading, setIsLoading, onS
               onChange={(e) => setCustomerName(e.target.value)}
               placeholder="Enter name for the report"
               className="input-field"
+              disabled={!!user?.name}
             />
+            {user?.name && (
+              <p className="text-xs text-dark-500 mt-1">Using your account name</p>
+            )}
+          </motion.div>
+        )}
+
+        {uploadedFile && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            className="mt-4"
+          >
+            <label className="block text-sm font-medium text-dark-300 mb-2">
+              Contact Email (optional)
+            </label>
+            <input
+              type="email"
+              value={customerEmail}
+              onChange={(e) => setCustomerEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="input-field"
+              disabled={!!user?.email}
+            />
+            {user?.email ? (
+              <p className="text-xs text-dark-500 mt-1">Using your account email</p>
+            ) : (
+              <p className="text-xs text-dark-500 mt-1">Add an email to receive follow-ups</p>
+            )}
           </motion.div>
         )}
 

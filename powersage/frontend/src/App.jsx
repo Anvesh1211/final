@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
+import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import Hero from './components/Hero'
 import UploadSection from './components/UploadSection'
@@ -7,12 +7,28 @@ import ManualInput from './components/ManualInput'
 import Results from './components/Results'
 import Features from './components/Features'
 import Footer from './components/Footer'
+import LoginModal from './components/LoginModal'
+
+const router = createBrowserRouter(
+  [{ path: '*', element: <AppContent /> }],
+  {
+    future: {
+      v7_startTransition: true,
+      v7_relativeSplatPath: true,
+    },
+  }
+)
 
 function App() {
+  return <RouterProvider router={router} />
+}
+
+function AppContent() {
   const [estimationResult, setEstimationResult] = useState(null)
   const [reportData, setReportData] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
   const [activeTab, setActiveTab] = useState('upload')
+  const [showAuthModal, setShowAuthModal] = useState(false)
 
   const handleEstimationComplete = (result, report) => {
     setEstimationResult(result)
@@ -26,14 +42,14 @@ function App() {
   }
 
   return (
-    <Router>
+    <>
       <div className="min-h-screen bg-dark-950 text-white overflow-x-hidden">
         {/* Background effects */}
         <div className="fixed inset-0 bg-hero-pattern opacity-30 pointer-events-none" />
         <div className="fixed top-0 left-1/4 w-96 h-96 bg-primary-500/20 rounded-full blur-[128px] pointer-events-none" />
         <div className="fixed bottom-0 right-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-[128px] pointer-events-none" />
         
-        <Navbar />
+        <Navbar onLoginClick={() => setShowAuthModal(true)} />
         
         <main className="relative">
           {!estimationResult ? (
@@ -100,8 +116,9 @@ function App() {
         </main>
 
         <Footer />
+        <LoginModal open={showAuthModal} onClose={() => setShowAuthModal(false)} />
       </div>
-    </Router>
+    </>
   )
 }
 

@@ -1,2 +1,1 @@
-# API routes module
-
+"""API module"""
