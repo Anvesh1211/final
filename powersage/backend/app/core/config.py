@@ -28,9 +28,9 @@ class Settings(BaseSettings):
     }
     
     SQLITE_DB_PATH: str = Field(default="data/app.db")
-    SECRET_KEY: str = Field(default="dev-secret-key-change-in-prod")
+    SECRET_KEY: str = Field(default="powersage-secure-secret-key-2025-12-03")
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 120
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 43200  # 30 days
     
     class Config:
         env_file = ".env"

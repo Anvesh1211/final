@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PowerSage OCR Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        h1, h2 {
+            color: #2c3e50;
+        }
+        .container {
+            border: 1px solid #ddd;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input, select {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        .result {
+            background-color: #f9f9f9;
+            padding: 15px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            overflow-x: auto;
+        }
+        .success {
+            color: #27ae60;
+            font-weight: bold;
+        }
+        .error {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>PowerSage OCR Test</h1>
+    <p>This page tests the OCR functionality of the PowerSage API.</p>
+
+    <div class="container">
+        <h2>Upload Bill</h2>
+        <div class="form-group">
+            <label for="bill-file">Select Bill (Image or PDF):</label>
+            <input type="file" id="bill-file" accept=".jpg,.jpeg,.png,.pdf">
+        </div>
+        <button id="upload-btn">Upload & Extract</button>
+        <div id="extract-result" class="result" style="display: none;"></div>
+    </div>
+
+    <div class="container">
+        <h2>Complete Flow Test</h2>
+        <div class="form-group">
+            <label for="bill-file-complete">Select Bill (Image or PDF):</label>
+            <input type="file" id="bill-file-complete" accept=".jpg,.jpeg,.png,.pdf">
+        </div>
+        <div class="form-group">
+            <label for="consumer-type">Consumer Type:</label>
+            <select id="consumer-type">
+                <option value="residential">Residential</option>
+                <option value="commercial" selected>Commercial</option>
+                <option value="industrial">Industrial</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="tariff-rate">Tariff Rate (₹/kWh):</label>
+            <input type="number" id="tariff-rate" value="8.5" step="0.1" min="0">
+        </div>
+        <div class="form-group">
+            <label for="customer-name">Customer Name:</label>
+            <input type="text" id="customer-name" value="Test Customer">
+        </div>
+        <button id="complete-flow-btn">Run Complete Flow</button>
+        <div id="complete-flow-result" class="result" style="display: none;"></div>
+    </div>
+
+    <div class="container">
+        <h2>Manual Input Test</h2>
+        <div class="form-group">
+            <label for="annual-kwh">Annual Consumption (kWh):</label>
+            <input type="number" id="annual-kwh" value="5000" step="100" min="0">
+        </div>
+        <div class="form-group">
+            <label for="manual-consumer-type">Consumer Type:</label>
+            <select id="manual-consumer-type">
+                <option value="residential">Residential</option>
+                <option value="commercial" selected>Commercial</option>
+                <option value="industrial">Industrial</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="manual-tariff-rate">Tariff Rate (₹/kWh):</label>
+            <input type="number" id="manual-tariff-rate" value="8.5" step="0.1" min="0">
+        </div>
+        <div class="form-group">
+            <label for="manual-customer-name">Customer Name:</label>
+            <input type="text" id="manual-customer-name" value="Test Customer">
+        </div>
+        <button id="manual-btn">Run With Manual Input</button>
+        <div id="manual-result" class="result" style="display: none;"></div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:8000/api/v1';
+
+        // Upload and extract bill data
+        document.getElementById('upload-btn').addEventListener('click', async () => {
+            const fileInput = document.getElementById('bill-file');
+            const resultDiv = document.getElementById('extract-result');
+            resultDiv.style.display = 'none';
+
+            if (!fileInput.files || fileInput.files.length === 0) {
+                alert('Please select a file');
+                return;
+            }
+
+            const file = fileInput.files[0];
+            try {
+                // First upload the file
+                const formData = new FormData();
+                formData.append('file', file);
+
+                const uploadResponse = await fetch(`${API_BASE_URL}/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!uploadResponse.ok) {
+                    throw new Error(`Upload failed: ${uploadResponse.status} ${uploadResponse.statusText}`);
+                }
+
+                const uploadResult = await uploadResponse.json();
+                const fileId = uploadResult.file_id;
+
+                // Then extract bill data
+                const extractResponse = await fetch(`${API_BASE_URL}/extract/${fileId}`, {
+                    method: 'POST'
+                });
+
+                if (!extractResponse.ok) {
+                    throw new Error(`Extraction failed: ${extractResponse.status} ${extractResponse.statusText}`);
+                }
+
+                const extractResult = await extractResponse.json();
+                
+                resultDiv.innerHTML = `<span class="success">Success!</span>\n\n${JSON.stringify(extractResult, null, 2)}`;
+                resultDiv.style.display = 'block';
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="error">Error:</span> ${error.message}`;
+                resultDiv.style.display = 'block';
+                console.error(error);
+            }
+        });
+
+        // Complete flow test
+        document.getElementById('complete-flow-btn').addEventListener('click', async () => {
+            const fileInput = document.getElementById('bill-file-complete');
+            const consumerType = document.getElementById('consumer-type').value;
+            const tariffRate = document.getElementById('tariff-rate').value;
+            const customerName = document.getElementById('customer-name').value;
+            const resultDiv = document.getElementById('complete-flow-result');
+            resultDiv.style.display = 'none';
+
+            if (!fileInput.files || fileInput.files.length === 0) {
+                alert('Please select a file');
+                return;
+            }
+
+            const file = fileInput.files[0];
+            try {
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('consumer_type', consumerType);
+                formData.append('tariff_rate', tariffRate);
+                formData.append('customer_name', customerName);
+                formData.append('generate_pdf', 'true');
+
+                const response = await fetch(`${API_BASE_URL}/complete-flow`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`Complete flow failed: ${response.status} ${response.statusText}\n${errorText}`);
+                }
+
+                const result = await response.json();
+                
+                resultDiv.innerHTML = `<span class="success">Success!</span>\n\n${JSON.stringify(result, null, 2)}`;
+                resultDiv.style.display = 'block';
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="error">Error:</span> ${error.message}`;
+                resultDiv.style.display = 'block';
+                console.error(error);
+            }
+        });
+
+        // Manual input test
+        document.getElementById('manual-btn').addEventListener('click', async () => {
+            const annualKwh = document.getElementById('annual-kwh').value;
+            const consumerType = document.getElementById('manual-consumer-type').value;
+            const tariffRate = document.getElementById('manual-tariff-rate').value;
+            const customerName = document.getElementById('manual-customer-name').value;
+            const resultDiv = document.getElementById('manual-result');
+            resultDiv.style.display = 'none';
+
+            try {
+                const formData = new FormData();
+                formData.append('annual_kwh', annualKwh);
+                formData.append('consumer_type', consumerType);
+                formData.append('tariff_rate', tariffRate);
+                formData.append('customer_name', customerName);
+                formData.append('generate_pdf', 'true');
+
+                const response = await fetch(`${API_BASE_URL}/complete-flow`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`Manual input failed: ${response.status} ${response.statusText}\n${errorText}`);
+                }
+
+                const result = await response.json();
+                
+                resultDiv.innerHTML = `<span class="success">Success!</span>\n\n${JSON.stringify(result, null, 2)}`;
+                resultDiv.style.display = 'block';
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="error">Error:</span> ${error.message}`;
+                resultDiv.style.display = 'block';
+                console.error(error);
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 """Pydantic Schemas"""
 from datetime import datetime
 from enum import Enum
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field, EmailStr
 
 
@@ -54,6 +54,7 @@ class ExtractedBillData(BaseModel):
     state: Optional[str] = None
     contract_demand: Optional[float] = None
     extraction_confidence: float = 0.0
+    extraction_metadata: Optional[Dict[str, Any]] = None
 
 
 class ManualInput(BaseModel):

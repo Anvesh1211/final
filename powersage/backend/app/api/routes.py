@@ -146,21 +146,52 @@ async def extract(file_id: str):
             break
     if not path:
         raise HTTPException(status_code=404, detail="File not found")
+    
     file_type = "pdf" if path.suffix.lower() == ".pdf" else "image"
-    return ocr_service.parse_bill(path.read_bytes(), file_type)
+    
+    # Check if OCR service is available
+    if not ocr_service.available:
+        logger.error("OCR service is not available")
+        raise HTTPException(status_code=500, detail="OCR service is not available")
+    
+    # Check if Poppler is available for PDF files
+    if file_type == "pdf" and not ocr_service.poppler_available:
+        logger.error("PDF processing is not available. Poppler is not properly installed.")
+        raise HTTPException(status_code=500, detail="PDF processing is not available. Please install Poppler.")
+    
+    try:
+        # Process the file
+        result = ocr_service.parse_bill(path.read_bytes(), file_type)
+        
+        # Check if extraction was successful
+        if not result.units_consumed and not result.total_amount:
+            logger.error(f"OCR failed to extract data from {file_id}")
+            raise HTTPException(status_code=400, detail="OCR processing failed to extract data from the bill")
+        
+        return result
+    except Exception as e:
+        logger.error(f"OCR processing error: {e}")
+        raise HTTPException(status_code=500, detail=f"OCR processing error: {str(e)}")
 
 
 @router.post("/estimate/from-bill/{file_id}", response_model=SolarResult, tags=["Estimation"])
 async def estimate_bill(file_id: str, solar_offset: float = 0.8, consumer_type: ConsumerType = ConsumerType.COMMERCIAL):
-    extracted = await extract(file_id)
-    if not extracted.units_consumed:
-        raise HTTPException(status_code=400, detail="Could not extract consumption")
-    inp = SolarInput(
-        annual_consumption_kwh=extracted.units_consumed * 12,
-        tariff_rate=extracted.tariff_rate or settings.DEFAULT_TARIFF,
-        state=extracted.state, consumer_type=consumer_type, solar_offset=solar_offset,
-    )
-    return solar_calculator.estimate(inp)
+    try:
+        extracted = await extract(file_id)
+        if not extracted.units_consumed:
+            raise HTTPException(status_code=400, detail="Could not extract consumption from the bill")
+        
+        inp = SolarInput(
+            annual_consumption_kwh=extracted.units_consumed * 12,
+            tariff_rate=extracted.tariff_rate or settings.DEFAULT_TARIFF,
+            state=extracted.state, consumer_type=consumer_type, solar_offset=solar_offset,
+        )
+        return solar_calculator.estimate(inp)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error estimating from bill: {e}")
+        raise HTTPException(status_code=500, detail=f"Error processing bill: {str(e)}")
 
 
 @router.post("/estimate/manual", response_model=SolarResult, tags=["Estimation"])
@@ -227,53 +258,118 @@ async def complete(
     tariff_rate: float = Form(8.0), state: Optional[str] = Form(None), consumer_type: ConsumerType = Form(ConsumerType.COMMERCIAL),
     customer_name: Optional[str] = Form(None), generate_pdf: bool = Form(True), user=Depends(get_current_user),
 ):
-    consumption = None
-    extracted = None
-    
-    if file and file.filename:
-        ext = Path(file.filename).suffix.lower()
-        if ext in settings.ALLOWED_EXTENSIONS:
-            content = await file.read()
-            extracted = ocr_service.parse_bill(content, "pdf" if ext == ".pdf" else "image")
-            if extracted.units_consumed:
-                consumption = extracted.units_consumed * 12
-                tariff_rate = extracted.tariff_rate or tariff_rate
-                state = extracted.state or state
-    
-    if not consumption:
-        consumption = annual_kwh or (monthly_kwh * 12 if monthly_kwh else None)
-    if not consumption:
-        raise HTTPException(status_code=400, detail="Provide consumption data")
-    
-    result = solar_calculator.estimate(SolarInput(annual_consumption_kwh=consumption, tariff_rate=tariff_rate, state=state, consumer_type=consumer_type))
-    
-    report = None
-    if generate_pdf:
-        # Include extracted bill data in the report request
-        req = ReportRequest(
-            estimation_result=result, 
-            input_data=SolarInput(annual_consumption_kwh=consumption, tariff_rate=tariff_rate), 
-            customer_name=customer_name or (user.get("name") if user else None),
-            extracted_bill_data=extracted
-        )
-        report = report_generator.generate_report(req)
+    try:
+        logger.info("Starting complete-flow process")
+        consumption = None
+        extracted = None
         
-        # Save report with extracted bill data
-        try:
-            save_report(
-                report.report_id, 
-                report.pdf_url, 
-                report.share_url, 
-                result.model_dump(), 
-                req.input_data.model_dump(), 
-                extracted.model_dump() if extracted else None,
-                user
-            )
-            logger.info(f"Complete flow report {report.report_id} saved successfully")
-        except Exception as e:
-            logger.error(f"Complete flow report save failed: {e}")
+        # Log input parameters
+        logger.info(f"Input parameters: annual_kwh={annual_kwh}, monthly_kwh={monthly_kwh}, tariff_rate={tariff_rate}")
+        logger.info(f"File provided: {file is not None and file.filename is not None}")
+        
+        if file and file.filename:
+            try:
+                ext = Path(file.filename).suffix.lower()
+                logger.info(f"File extension: {ext}")
+                
+                if ext in settings.ALLOWED_EXTENSIONS:
+                    logger.info(f"Processing file: {file.filename}")
+                    content = await file.read()
+                    logger.info(f"File read successfully, size: {len(content)} bytes")
+                    
+                    # Check OCR service availability
+                    if not ocr_service.available:
+                        logger.error("OCR service is not available")
+                        raise HTTPException(status_code=500, detail="OCR service is not available")
+                    
+                    # For PDF files, check if Poppler is available
+                    if ext == ".pdf" and not ocr_service.poppler_available:
+                        logger.warning("PDF processing may not work correctly - Poppler not available")
+                    
+                    # Process the file with OCR
+                    file_type = "pdf" if ext == ".pdf" else "image"
+                    logger.info(f"Processing file with OCR as {file_type}")
+                    extracted = ocr_service.parse_bill(content, file_type)
+                    
+                    logger.info(f"OCR extraction result: units={extracted.units_consumed}, amount={extracted.total_amount}, rate={extracted.tariff_rate}")
+                    
+                    if extracted.units_consumed:
+                        consumption = extracted.units_consumed * 12
+                        tariff_rate = extracted.tariff_rate or tariff_rate
+                        state = extracted.state or state
+                        logger.info(f"Using extracted consumption: {consumption} kWh/year")
+                    else:
+                        logger.warning("OCR could not extract units consumed from the bill")
+                else:
+                    logger.warning(f"Unsupported file extension: {ext}")
+            except Exception as e:
+                logger.error(f"Error processing file: {str(e)}")
+                # Continue with manual inputs instead of failing
+        
+        # Use manual inputs if no consumption from OCR
+        if not consumption:
+            logger.info("Using manual inputs for consumption")
+            if annual_kwh:
+                consumption = annual_kwh
+                logger.info(f"Using annual consumption: {consumption} kWh/year")
+            elif monthly_kwh:
+                consumption = monthly_kwh * 12
+                logger.info(f"Using monthly consumption: {monthly_kwh} kWh/month, annual: {consumption} kWh/year")
+        
+        # Validate consumption data
+        if not consumption:
+            logger.error("No consumption data provided")
+            raise HTTPException(status_code=400, detail="Please provide consumption data either through a bill or manual input")
+        
+        # Calculate solar estimate
+        logger.info(f"Calculating solar estimate with: consumption={consumption}, tariff={tariff_rate}, state={state}, type={consumer_type}")
+        result = solar_calculator.estimate(SolarInput(annual_consumption_kwh=consumption, tariff_rate=tariff_rate, state=state, consumer_type=consumer_type))
+        logger.info("Solar estimation completed successfully")
+        
+        report = None
+        if generate_pdf:
+            try:
+                logger.info("Generating PDF report")
+                # Include extracted bill data in the report request
+                req = ReportRequest(
+                    estimation_result=result, 
+                    input_data=SolarInput(annual_consumption_kwh=consumption, tariff_rate=tariff_rate), 
+                    customer_name=customer_name or (user.get("name") if user else None),
+                    extracted_bill_data=extracted
+                )
+                report = report_generator.generate_report(req)
+                logger.info(f"PDF report generated: {report.report_id}")
+                
+                # Save report with extracted bill data
+                try:
+                    logger.info("Saving report to database")
+                    save_report(
+                        report.report_id, 
+                        report.pdf_url, 
+                        report.share_url, 
+                        result.model_dump(), 
+                        req.input_data.model_dump(), 
+                        extracted.model_dump() if extracted else None,
+                        user
+                    )
+                    logger.info(f"Complete flow report {report.report_id} saved successfully")
+                except Exception as e:
+                    logger.error(f"Complete flow report save failed: {e}")
+            except Exception as e:
+                logger.error(f"Error generating report: {e}")
+                # Continue without report
+        
+        logger.info("Complete-flow process completed successfully")
+        return {"status": "success", "estimation": result, "extracted_bill_data": extracted, "report": report}
     
-    return {"status": "success", "estimation": result, "extracted_bill_data": extracted, "report": report}
+    except HTTPException:
+        # Re-raise HTTP exceptions
+        raise
+    except Exception as e:
+        logger.error(f"Unexpected error in complete-flow: {str(e)}")
+        import traceback
+        logger.error(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=f"An unexpected error occurred: {str(e)}")
 
 
 @router.get("/utilities", tags=["Utils"])
